@@ -1,0 +1,173 @@
+_G.Vietnamese = true
+local P,RS,UIS=game:GetService("Players"),game:GetService("RunService"),game:GetService("UserInputService")
+local plr=P.LocalPlayer
+
+-- HUB
+local Hub=Instance.new("ScreenGui",plr:WaitForChild("PlayerGui"));Hub.Name="AnimeHub";Hub.ResetOnSpawn=false
+local F=Instance.new("Frame",Hub)
+F.Size=UDim2.new(0,500,0,400)
+F.Position=UDim2.new(0.5,-250,0.5,-200)
+F.Active=true
+F.Draggable=true
+F.BackgroundColor3=Color3.fromRGB(0,0,0)
+F.BackgroundTransparency=0.1
+
+-- Nền hub bằng asset ID
+local bg=Instance.new("ImageLabel",F)
+bg.Size=UDim2.new(1,0,1,0)
+bg.Position=UDim2.new(0,0,0,0)
+bg.Image="rbxassetid://95074548399663"
+bg.BackgroundTransparency=1
+bg.ScaleType=Enum.ScaleType.Crop
+
+-- Floating rainbow button
+local FloatBtn=Instance.new("TextButton",Hub)
+FloatBtn.Size=UDim2.new(0,50,0,50)
+FloatBtn.Position=UDim2.new(0.9,0,0.1,0)
+FloatBtn.Text="≡"
+FloatBtn.TextColor3=Color3.new(1,1,1)
+FloatBtn.BackgroundColor3=Color3.fromRGB(0,0,0)
+FloatBtn.Active=true
+FloatBtn.Draggable=true
+FloatBtn.AutoButtonColor=false
+FloatBtn.TextScaled=true
+local hubVisible=true
+FloatBtn.MouseButton1Click:Connect(function() hubVisible=not hubVisible; F.Visible=hubVisible end)
+spawn(function()
+    local t=0
+    while true do
+        t=t+0.01
+        FloatBtn.BorderColor3=Color3.fromHSV(t%1,1,1)
+        RS.RenderStepped:Wait()
+    end
+end)
+
+-- Tabs
+local TabFrame=Instance.new("Frame",F)
+TabFrame.Size=UDim2.new(0,100,1,0)
+TabFrame.Position=UDim2.new(0,0,0,0)
+TabFrame.BackgroundColor3=Color3.fromRGB(40,40,40)
+local FeatureFrame=Instance.new("Frame",F)
+FeatureFrame.Size=UDim2.new(1,-100,1,0)
+FeatureFrame.Position=UDim2.new(0,100,0,0)
+FeatureFrame.BackgroundTransparency=1
+local tabs={"Main","Teleport","Setting"}
+local currentTab="Main"
+local function ShowTab(tab)
+    currentTab=tab
+    for _,v in pairs(FeatureFrame:GetChildren()) do
+        v.Visible=(v.Name==tab)
+    end
+end
+for i,tab in pairs(tabs) do
+    local b=Instance.new("TextButton",TabFrame)
+    b.Size=UDim2.new(1,0,0,30)
+    b.Position=UDim2.new(0,0,0,(i-1)*30)
+    b.Text=tab
+    b.BackgroundColor3=Color3.fromRGB(60,60,60)
+    b.MouseButton1Click:Connect(function() ShowTab(tab) end)
+end
+
+-- Feature containers
+local Features={}
+for _,tab in pairs(tabs) do
+    local f=Instance.new("Frame",FeatureFrame)
+    f.Name=tab
+    f.Size=UDim2.new(1,0,1,0)
+    f.BackgroundTransparency=1
+    f.Visible=(tab=="Main")
+    Features[tab]=f
+end
+
+-- Buttons
+local function AddToggle(tab,name,default,callback)
+    local b=Instance.new("TextButton",Features[tab])
+    b.Size=UDim2.new(1,0,0,25)
+    local s=default
+    b.Text=(_G.Vietnamese and name.." : "..(s and "BẬT" or "TẮT") or name.." : "..(s and "ON" or "OFF"))
+    b.BackgroundColor3=Color3.fromRGB(70,70,70)
+    b.MouseButton1Click:Connect(function() s=not s; b.Text=(_G.Vietnamese and name.." : "..(s and "BẬT" or "TẮT") or name.." : "..(s and "ON" or "OFF")); callback(s) end)
+end
+local function AddButton(tab,name,callback)
+    local b=Instance.new("TextButton",Features[tab])
+    b.Size=UDim2.new(1,0,0,25)
+    b.Text=name
+    b.BackgroundColor3=Color3.fromRGB(80,80,80)
+    b.MouseButton1Click:Connect(callback)
+end
+local function AddTextbox(tab,name,default,callback)
+    local t=Instance.new("TextBox",Features[tab])
+    t.Size=UDim2.new(1,0,0,25)
+    t.PlaceholderText=name
+    t.Text=tostring(default or "")
+    t.ClearTextOnFocus=false
+    t.FocusLost:Connect(function() callback(t.Text) end)
+end
+
+-- Fly
+local flying=false; local flySpeed=100; local flyDir=Vector3.new()
+AddToggle("Main","Fly",false,function(s) flying=s; if plr.Character and plr.Character:FindFirstChild("Humanoid") then plr.Character.Humanoid.PlatformStand=s end end)
+local keys={W=false,A=false,S=false,D=false,Space=false,Shift=false}
+UIS.InputBegan:Connect(function(i,g) if g then return end if keys[i.KeyCode.Name]~=nil then keys[i.KeyCode.Name]=true end end)
+UIS.InputEnded:Connect(function(i,g) if g then return end if keys[i.KeyCode.Name]~=nil then keys[i.KeyCode.Name]=false end end)
+RS.RenderStepped:Connect(function(dt)
+    if flying and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
+        local hrp=plr.Character.HumanoidRootPart
+        flyDir=Vector3.new()
+        if keys.W then flyDir+=hrp.CFrame.LookVector end
+        if keys.S then flyDir-=hrp.CFrame.LookVector end
+        if keys.A then flyDir-=hrp.CFrame.RightVector end
+        if keys.D then flyDir+=hrp.CFrame.RightVector end
+        if keys.Space then flyDir+=Vector3.new(0,1,0) end
+        if keys.Shift then flyDir-=Vector3.new(0,1,0) end
+        if flyDir.Magnitude>0 then hrp.CFrame+=flyDir.Unit*flySpeed*dt end
+    end
+end)
+
+-- GodMode & NoClip
+AddToggle("Main","GodMode",false,function(s) if plr.Character and plr.Character:FindFirstChild("Humanoid") then plr.Character.Humanoid.Health=s and math.huge or 100 end end)
+local noclip=false; AddToggle("Main","NoClip",false,function(s) noclip=s end)
+RS.Stepped:Connect(function()
+    if plr.Character then
+        for _,p in pairs(plr.Character:GetChildren()) do
+            if p:IsA("BasePart") then p.CanCollide=not noclip end
+        end
+    end
+end)
+
+-- Teleport
+local function UpdatePlayers()
+    for _,v in pairs(Features["Teleport"]:GetChildren()) do if v:IsA("TextButton") then v:Destroy() end end
+    for _,p in pairs(P:GetPlayers()) do
+        if p~=plr then
+            AddButton("Teleport",p.Name,function()
+                if plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") and p.Character and p.Character:FindFirstChild("HumanoidRootPart") then
+                    plr.Character.HumanoidRootPart.CFrame=p.Character.HumanoidRootPart.CFrame
+                end
+            end)
+        end
+    end
+end
+P.PlayerAdded:Connect(UpdatePlayers)
+P.PlayerRemoving:Connect(UpdatePlayers)
+UpdatePlayers()
+
+-- Setting tab
+local walkspeed=16; local flyspeed=100
+AddTextbox("Setting","WalkSpeed",16,function(t) walkspeed=tonumber(t) or 16; if plr.Character and plr.Character:FindFirstChild("Humanoid") then plr.Character.Humanoid.WalkSpeed=walkspeed end end)
+AddTextbox("Setting","FlySpeed",100,function(t) flyspeed=tonumber(t) or 100; flySpeed=flyspeed end)
+
+-- Animation
+local anims={idle=507771019,walk=616158927,fly=125609345,fall=6698202}
+local function PlayAnim(id) if plr.Character and plr.Character:FindFirstChild("Humanoid") then
+    local a=Instance.new("Animation"); a.AnimationId="rbxassetid://"..id; plr.Character.Humanoid:LoadAnimation(a):Play()
+end end
+RS.RenderStepped:Connect(function()
+    if plr.Character and plr.Character:FindFirstChild("Humanoid") then
+        local h=plr.Character.Humanoid
+        if flying then PlayAnim(anims.fly)
+        elseif h.MoveDirection.Magnitude>0 then PlayAnim(anims.walk)
+        else PlayAnim(anims.idle) end
+        if h.FloorMaterial==Enum.Material.Air then PlayAnim(anims.fall) end
+    end
+end)
